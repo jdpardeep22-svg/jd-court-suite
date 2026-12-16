@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Checkout — JD Court Suite</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+  <style>
+    .pay-wrap {
+      max-width: 540px;
+      margin: 44px auto 64px;
+      padding: 0 20px;
+    }
+    .pay-card {
+      background: var(--surface, #ffffff);
+      border: 1px solid var(--line, #e2e8f0);
+      border-radius: 16px;
+      padding: 30px 28px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+    }
+    .pay-badge {
+      display: inline-block;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .pay-card h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      line-height: 1.25;
+      color: #0f172a;
+    }
+    .pay-sub {
+      margin: 0 0 20px;
+      font-size: 14.5px;
+      color: #475569;
+    }
+    .order-summary {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 20px;
+      font-size: 14px;
+    }
+    .order-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px dashed #e2e8f0;
+      gap: 12px;
+    }
+    .order-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .order-row span { color: #64748b; }
+    .order-row strong { color: #0f172a; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; }
+    .amt-val { color: #047857 !important; font-size: 18px !important; }
+    .pay-btn {
+      display: block;
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #1d4ed8, #047857);
+      color: #ffffff;
+      font-size: 15.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(29, 78, 216, 0.25);
+      transition: filter 0.15s;
+    }
+    .pay-btn:hover:not(:disabled) { filter: brightness(1.07); }
+    .pay-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status-box {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+      display: none;
+    }
+    .status-box.show { display: block; }
+    .status-box.info { background: #eff6ff; border: 1px solid #93c5fd; color: #1e40af; }
+    .status-box.ok { background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; font-weight: 600; }
+    .status-box.err { background: #fff1f2; border: 1px solid #fda4af; color: #9f1239; }
+    .pay-foot {
+      margin-top: 18px;
+      font-size: 12.5px;
+      color: #64748b;
+      text-align: center;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark">JD</span>
+        <span>JD Court Suite</span>
+      </a>
+      <nav class="links">
+        <a href="index.html">Home</a>
+        <a href="contact.html">Contact Us</a>
+        <a href="terms.html">Terms</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="refund.html">Refunds</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="pay-wrap">
+    <div class="pay-card">
+      <span class="pay-badge" id="payBadge">Cashfree Secured Checkout</span>
+      <h1 id="payHeading">JD Court Suite — Monthly License</h1>
+      <p class="pay-sub" id="paySub">Complete your UPI / QR / Card payment securely via Cashfree Payments. Your desktop license activates automatically.</p>
+
+      <div class="order-summary" id="orderSummary">
+        <div class="order-row"><span>Plan</span><strong>30-Day Monthly License</strong></div>
+        <div class="order-row"><span>User ID</span><strong id="dispUid">-</strong></div>
+        <div class="order-row"><span>Order Reference</span><strong id="dispOrder">-</strong></div>
+        <div class="order-row"><span>Amount Payable</span><strong class="amt-val" id="dispAmt">₹199</strong></div>
+      </div>
+
+      <button type="button" id="btnLaunchPay" class="pay-btn" onclick="launchCashfreeCheckout()">Proceed to Pay ₹199 (UPI / Card)</button>
+      <button type="button" id="btnRecheck" class="pay-btn" style="display:none; background:#047857;" onclick="verifyOrderStatus()">Re-Check Payment &amp; Activate License</button>
+
+      <div id="statusBox" class="status-box"></div>
+
+      <div class="pay-foot">
+        Payments are processed securely by <strong>Cashfree Payments</strong>.<br />
+        After payment, you may return to the <strong>JD Court Suite</strong> desktop app or Telegram Bot.
+      </div>
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+    const GATEWAY_EXEC_URL = "https://script.google.com/macros/s/AKfycbzETEddvcMoIRrIHwC-bMaXZgOC7xjbR9KJlqWPynX8i5tLWIZHoRn0Ndvq076fXKEpLQ/exec";
+    const params = new URLSearchParams(window.location.search);
+    const paymentSessionId = (params.get("session") || "").trim();
+    const orderId = (params.get("order_id") || "").trim();
+    const uid = (params.get("uid") || "").trim().toUpperCase();
+    const amt = (params.get("amt") || "199").trim();
+    const envMode = (params.get("env") || "production").trim().toLowerCase() === "sandbox" ? "sandbox" : "production";
+    const statusMode = (params.get("status") || "").trim().toLowerCase();
+
+    const statusBox = document.getElementById("statusBox");
+    const btnLaunch = document.getElementById("btnLaunchPay");
+    const btnRecheck = document.getElementById("btnRecheck");
+
+    document.getElementById("dispUid").textContent = uid || "Registered Account";
+    document.getElementById("dispOrder").textContent = orderId || "-";
+    document.getElementById("dispAmt").textContent = "₹" + amt;
+    btnLaunch.textContent = "Proceed to Pay ₹" + amt + " (UPI / Card)";
+
+    function showStatus(msg, cls) {
+      statusBox.className = "status-box show " + (cls || "info");
+      statusBox.textContent = msg;
+    }
+
+    function launchCashfreeCheckout() {
+      if (!paymentSessionId) {
+        showStatus("Invalid or missing payment session. Please click Renew again inside JD Court Suite or Telegram.", "err");
+        return;
+      }
+      if (typeof window.Cashfree !== "function") {
+        showStatus("Cashfree SDK is still loading. Please wait 2 seconds and click Proceed to Pay again.", "info");
+        return;
+      }
+      btnLaunch.disabled = true;
+      showStatus("Opening Cashfree secure payment page...", "info");
+      try {
+        const cashfree = window.Cashfree({ mode: envMode });
+        cashfree.checkout({
+          paymentSessionId: paymentSessionId,
+          redirectTarget: "_self"
+        }).then(function(result) {
+          if (result && result.error) {
+            btnLaunch.disabled = false;
+            showStatus("Cashfree checkout error: " + (result.error.message || JSON.stringify(result.error)), "err");
+          }
+        }).catch(function(err) {
+          btnLaunch.disabled = false;
+          showStatus("Checkout error: " + (err && err.message ? err.message : String(err)), "err");
+        });
+      } catch (err) {
+        btnLaunch.disabled = false;
+        showStatus("Could not initialize Cashfree checkout: " + (err && err.message ? err.message : String(err)), "err");
+      }
+    }
+
+    async function verifyOrderStatus() {
+      if (!orderId) {
+        showStatus("Missing order_id in URL. Return to JD Court Suite and click Verify.", "err");
+        return;
+      }
+      btnRecheck.disabled = true;
+      showStatus("Verifying payment with Cashfree & extending your license...", "info");
+      try {
+        const url = GATEWAY_EXEC_URL + "?action=verify_order&order_id=" + encodeURIComponent(orderId);
+        const res = await fetch(url, { method: "GET" });
+        const data = await res.json();
+        if (data && data.paid) {
+          document.getElementById("payBadge").textContent = "Payment Verified";
+          document.getElementById("payHeading").textContent = "✅ License Activated!";
+          document.getElementById("paySub").textContent = "Your JD Court Suite desktop app is now unlocked and active.";
+          showStatus("✅ " + (data.message || "Payment verified! You can close this tab and return to JD Court Suite."), "ok");
+          btnRecheck.style.display = "none";
+        } else {
+          btnRecheck.disabled = false;
+          showStatus("⏳ " + ((data && (data.message || data.error)) || "Payment not confirmed yet. Wait 5–10 seconds and click Re-Check."), "info");
+        }
+      } catch (err) {
+        btnRecheck.disabled = false;
+        showStatus("Verification check pending — return to JD Court Suite (it auto-checks every 5 seconds) or click Re-Check.", "info");
+      }
+    }
+
+    window.addEventListener("load", function() {
+      if (statusMode === "done" || (!paymentSessionId && orderId)) {
+        btnLaunch.style.display = "none";
+        btnRecheck.style.display = "block";
+        document.getElementById("payBadge").textContent = "Verifying Payment";
+        document.getElementById("payHeading").textContent = "Checking Payment Status...";
+        document.getElementById("paySub").textContent = "Please wait a moment while we confirm your transaction with Cashfree.";
+        verifyOrderStatus();
+      } else if (paymentSessionId) {
+        showStatus("Redirecting to Cashfree secure UPI / Card checkout...", "info");
+        setTimeout(launchCashfreeCheckout, 600);
+      } else {
+        btnLaunch.style.display = "none";
+        showStatus("Open this page using the Renew button inside JD Court Suite or via /renew in our Telegram Support Bot.", "info");
+      }
+    });
+  </script>
+</body>
+</html>
